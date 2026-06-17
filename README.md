@@ -110,8 +110,68 @@ docker exec -it -w /home/shipper/hermes-data hermes-git-ship sh -c "
 
 ```
 
-### ผลลัพธ์ที่ได้จากวิธีนี้:
+---
 
-* เครื่อง Host ไม่มีขยะจาก Package `git` หรือ `openssh`
-* สิทธิ์ของไฟล์ใน `.hermes` ไม่พัง เพราะรันด้วย UID 10000 เหมือนกัน
-* SSH Key ปลอดภัย ถูกเก็บอยู่ใน Docker storage volume (`hermes-ssh-secure`) ที่ไม่ได้วางไว้โทนโท่บน filesystem ปกติของ Host สบายใจหายห่วงครับ
+## วิธีการตั้งค่าใหม่ (ปรับจาก Step 3 เดิม)
+
+ให้มุดเข้าไปใน Container `hermes-git-ship` แล้วรันชุดคำสั่งนี้แทนครับ:
+
+### 1. สร้าง Git ไว้ข้างนอกโฟลเดอร์ข้อมูล
+
+เราจะสร้างโฟลเดอร์เก็บระบบ Git ไว้ที่ `/home/shipper/hermes.git` (ซึ่งจะอยู่ใน Container/Volume ไม่เกี่ยวกับ Host)
+
+```bash
+# มุดเข้า container
+docker exec -it hermes-git-ship sh
+
+# สร้างโฟลเดอร์สำหรับ Git แยกต่างหาก
+mkdir -p /home/shipper/hermes.git
+cd /home/shipper/hermes.git
+
+# สั่ง Git Init ที่นี่
+git init
+
+# ตั้งค่าบอก Git ว่า "ให้ไปส่องและดึงไฟล์มาจากโฟลเดอร์ .hermes นะ"
+git config core.worktree /home/shipper/hermes-data
+
+```
+
+### 2. ใส่กฎการกรองไฟล์ (แทนการใช้ .gitignore)
+
+ในทุกๆ Git Repo จะมีไฟล์ลับไฟล์หนึ่งชื่อว่า `.git/info/exclude` มันทำหน้าที่เหมือน `.gitignore` ทุกประการ แต่**จะซ่อนตัวอยู่เงียบๆ ในระบบของ Git เท่านั้น** ไม่โผล่ออกมาข้างนอก
+
+ให้คุณเอาสคริปต์กรองไฟล์ (จากคำตอบก่อนหน้านี้) ไปเขียนลงในไฟล์นี้แทน โดยใช้คำสั่ง:
+
+```bash
+vi /home/shipper/hermes.git/.git/info/exclude
+
+```
+
+*(กด `i` เพื่อพิมพ์ แปะโค้ดตัวกรองลงไป เสร็จแล้วกด `Esc` พิมพ์ `:wq` แล้วกด `Enter` เพื่อเซฟ)*
+
+### 3. ตั้งค่า Remote และจูนระบบให้พร้อม
+
+```bash
+# ผูกกับ Private Repo ของคุณ
+git remote add origin git@github.com:YOUR_USERNAME/YOUR_PRIVATE_REPO.git
+
+# สั่งให้ Git จำหลักแหล่งให้ถูกต้อง
+git config --global user.name "Hermes Backup Bot"
+git config --global user.email "bot@hermes.local"
+
+```
+
+---
+
+## วิธีใช้งานตอนสั่ง Backup (ปรับคำสั่งเล็กน้อย)
+
+เวลาคุณจะสั่ง Backup จากเครื่อง Host เนื่องจากตัว Git Repo มันย้ายบ้านไปอยู่ที่ `/home/shipper/hermes.git` แล้ว เวลาสั่งงานเราแค่ต้องบอก Path มันให้ถูกครับ:
+
+```bash
+docker exec -it -w /home/shipper/hermes.git hermes-git-ship sh -c "
+  git add . && \
+  git commit -m 'Backup at \$(date +\"%Y-%m-%d %H:%M:%S\")' && \
+  git push origin main
+"
+
+```
