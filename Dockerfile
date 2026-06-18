@@ -1,7 +1,7 @@
 FROM alpine:latest
 
 # ติดตั้ง git และ openssh-client 
-RUN apk add --no-cache git openssh-client tzdata
+RUN apk add --no-cache git git-lfs openssh-client tzdata
 
 # สร้าง User ใหม่ชื่อ shipper และกำหนด UID ให้เป็น 10000 เท่ากับโฟลเดอร์ .hermes
 RUN adduser -D -u 10000 shipper
